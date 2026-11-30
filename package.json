@@ -1,0 +1,35 @@
+{
+ "name": "showroom-pos",
+ "version": "1.0.0",
+ "description": "Motorcycle & Rickshaw Showroom Management System",
+ "main": "main.js",
+ "author": "NAVEED ZAKIR",
+ "license": "ISC",
+ "scripts": {
+  "start": "electron .",
+  "build": "electron-builder --win --publish never"
+ },
+ "devDependencies": {
+  "electron": "^31.0.0",
+  "electron-builder": "^24.13.3"
+ },
+ "build": {
+  "appId": "com.naveed.showroompos",
+  "productName": "Showroom POS",
+  "files": [
+   "index.html",
+   "main.js",
+   "preload.js",
+   "package.json",
+   "icon.png"
+  ],
+  "win": {
+   "target": "nsis",
+   "icon": "icon.png"
+  },
+  "nsis": {
+   "oneClick": false,
+   "allowToChangeInstallationDirectory": true
+  }
+ }
+}
