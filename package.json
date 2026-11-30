@@ -1,35 +1,26 @@
 {
  "name": "showroom-pos",
- "version": "1.0.0",
+ "version": "2.0.0",
  "description": "Motorcycle & Rickshaw Showroom Management System",
  "main": "main.js",
  "author": "NAVEED ZAKIR",
  "license": "ISC",
  "scripts": {
-  "start": "electron .",
-  "build": "electron-builder --win --publish never"
+  "fb": "esbuild fb-entry.js --bundle --minify --format=iife --outfile=fb.js",
+  "start": "npm run fb && electron .",
+  "build": "npm run fb && electron-builder --win --publish never"
  },
  "devDependencies": {
   "electron": "^31.0.0",
-  "electron-builder": "^24.13.3"
+  "electron-builder": "^24.13.3",
+  "esbuild": "^0.21.5",
+  "firebase": "^10.12.0"
  },
  "build": {
   "appId": "com.naveed.showroompos",
   "productName": "Showroom POS",
-  "files": [
-   "index.html",
-   "main.js",
-   "preload.js",
-   "package.json",
-   "icon.png"
-  ],
-  "win": {
-   "target": "nsis",
-   "icon": "icon.png"
-  },
-  "nsis": {
-   "oneClick": false,
-   "allowToChangeInstallationDirectory": true
-  }
+  "files": ["index.html","main.js","preload.js","fb.js","package.json","icon.png","icon-192.png","icon-512.png","manifest.json"],
+  "win": {"target": "nsis", "icon": "icon.png"},
+  "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true}
  }
 }
