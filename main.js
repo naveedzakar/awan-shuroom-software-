@@ -1,5 +1,6 @@
 const {app,BrowserWindow,ipcMain,shell,dialog,Menu}=require('electron');
 const path=require('path'),fs=require('fs'),os=require('os');
+const {renderRaster,escpos,rawSend}=require('./slipraster');
 function create(){
  const w=new BrowserWindow({width:1366,height:850,minWidth:900,minHeight:600,autoHideMenuBar:true,icon:path.join(__dirname,'icon.png'),title:'Naveed Zakir POS',
   webPreferences:{contextIsolation:true,preload:path.join(__dirname,'preload.js'),spellcheck:false}});
@@ -32,9 +33,29 @@ async function hidden(html,wmm){
  const win=new BrowserWindow({show:false,width:px,height:1200,useContentSize:true,webPreferences:{sandbox:true}});await win.loadFile(tmp);
  win.on('closed',()=>fs.unlink(tmp,()=>{}));return win}
 const heightMm=async(win)=>{const px=await win.webContents.executeJavaScript('Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)');return Math.ceil(px*25.4/96)+6};
-ipcMain.handle('doc:print',async(e,html,wmm,o)=>{o=o||{};const win=await hidden(html,wmm);
- try{const opt={silent:!!o.silent,printBackground:true,margins:{marginType:'none'}};if(o.printer)opt.deviceName=o.printer;
-  if(wmm&&wmm<210){opt.pageSize={width:Math.round(wmm*1000),height:Math.round((await heightMm(win))*1000)}}else opt.pageSize='A4';
+// ---- thermal slip printing ----
+// Default "direct" method: the slip is drawn as a bitmap and sent to the printer as ESC/POS, so it prints at ANY length
+// with nothing cut at the sides or bottom. If that fails (or method = "std") the normal Windows driver path is used.
+const TAILMM=10;
+async function stdHeightMm(win){
+ const px=await win.webContents.executeJavaScript(`(async()=>{try{await document.fonts.ready}catch(e){}
+  const b=document.body;let h=0;for(const c of b.children){h=Math.max(h,c.getBoundingClientRect().bottom+(window.scrollY||0))}
+  const cs=getComputedStyle(b);return Math.ceil(h+(parseFloat(cs.paddingBottom)||0)+6)})()`);
+ return Math.ceil(px*25.4/96)+TAILMM}
+ipcMain.handle('doc:print',async(e,html,wmm,o)=>{o=o||{};
+ if(wmm&&wmm<210&&o.method!=='std'){
+  try{let pr=o.printer;
+   if(!pr){const l=await e.sender.getPrintersAsync();const d=l.find(p=>p.isDefault);pr=d&&d.name}
+   if(pr&&process.platform==='win32'){
+    const r=await renderRaster(html,wmm,o.dots);
+    const bytes=escpos(r,{feed:o.feed,cut:o.cut,copies:o.copies});
+    const x=await rawSend(pr,bytes);
+    if(x.ok)return{ok:true};
+    console.warn('raw print failed, using driver:',x.err)}
+  }catch(err){console.warn('raw print error, using driver:',err)}}
+ const win=await hidden(html,wmm);
+ try{const opt={silent:!!o.silent,printBackground:true,margins:{marginType:'none'},copies:Math.max(1,Math.min(9,+o.copies||1))};if(o.printer)opt.deviceName=o.printer;
+  if(wmm&&wmm<210){opt.pageSize={width:Math.round(wmm*1000),height:Math.round((await stdHeightMm(win))*1000)}}else opt.pageSize='A4';
   return await new Promise(res=>win.webContents.print(opt,(ok,err)=>res({ok,err:err||''})))}
  catch(err){return{ok:false,err:String(err&&err.message||err)}}
  finally{setTimeout(()=>{try{win.destroy()}catch(e){}},1500)}});
